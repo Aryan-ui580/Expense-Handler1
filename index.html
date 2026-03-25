@@ -1,0 +1,1071 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expense Handler</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Playfair+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+  <style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: 'DM Sans', sans-serif; }
+
+.glass { background: rgba(255,255,255,0.07); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.1); }
+.input-field { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #f0f0f0; transition: border-color 0.2s, box-shadow 0.2s; }
+.input-field:focus { border-color: #6ee7b7; box-shadow: 0 0 0 3px rgba(110,231,183,0.15); outline: none; }
+.input-field::placeholder { color: rgba(255,255,255,0.35); }
+.btn-primary { background: linear-gradient(135deg, #059669, #10b981); transition: transform 0.15s, box-shadow 0.2s; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.35); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-secondary { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); transition: background 0.2s; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.btn-secondary:hover { background: rgba(255,255,255,0.14); }
+
+.fade-in { animation: fadeIn 0.4s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.float-anim { animation: float 6s ease-in-out infinite; }
+
+.captcha-box { user-select: none; letter-spacing: 8px; font-size: 28px; font-weight: 700; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 8px); position: relative; overflow: hidden; }
+.captcha-box::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 2px; background: rgba(255,255,255,0.15); transform: rotate(-5deg); }
+
+.toast { position: fixed; top: 20px; right: 20px; z-index: 1000; padding: 14px 22px; border-radius: 12px; font-size: 14px; font-weight: 500; animation: slideIn 0.3s ease, slideOut 0.3s ease 2.7s; pointer-events: none; max-width: 340px; }
+.toast-success { background: #065f46; color: #a7f3d0; border: 1px solid rgba(167,243,208,0.2); }
+.toast-error { background: #7f1d1d; color: #fca5a5; border: 1px solid rgba(252,165,165,0.2); }
+@keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes slideOut { from { opacity: 1; } to { opacity: 0; transform: translateX(40px); } }
+
+.password-strength-bar { height: 4px; border-radius: 2px; transition: width 0.3s, background 0.3s; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full overflow-auto" style="background: #0c1220;">
+  <!-- Background -->
+  <div style="position:fixed;inset:0;z-index:0;pointer-events:none;">
+   <div style="position:absolute;top:-20%;right:-10%;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(16,185,129,0.12),transparent 70%);"></div>
+   <div style="position:absolute;bottom:-15%;left:-5%;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(6,78,59,0.15),transparent 70%);"></div>
+  </div>
+  <div id="toast-container"></div>
+  <main id="app" class="relative z-10 flex items-center justify-center w-full" style="min-height:100%;">
+   <!-- LOGIN VIEW -->
+   <div id="view-login" class="fade-in w-full max-w-md mx-auto p-4">
+    <div class="text-center mb-8">
+     <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-4 float-anim" style="background:linear-gradient(135deg,#059669,#10b981);">
+      <i data-lucide="wallet" style="width:32px;height:32px;color:#fff;"></i>
+     </div>
+     <h1 id="el-title" class="text-3xl font-bold text-white" style="font-family:'Playfair Display',serif;">Expense Handler</h1>
+     <p id="el-tagline" class="mt-2 text-emerald-300/70 text-sm">Track every penny, master your money</p>
+    </div>
+    <div class="glass rounded-2xl p-8">
+     <h2 class="text-white text-xl font-semibold mb-6">Welcome back</h2>
+     <form id="form-login" onsubmit="return false;">
+      <label for="login-id" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Username or Phone</label>
+      <div class="relative mb-4">
+       <i data-lucide="user" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="login-id" type="text" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="john_doe or +91 98765 43210" required>
+      </div><label for="login-pass" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Password</label>
+      <div class="relative mb-2">
+       <i data-lucide="lock" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="login-pass" type="password" class="input-field w-full rounded-xl py-3 pl-10 pr-12 text-sm" placeholder="Enter password" required> <button type="button" onclick="togglePass('login-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60" aria-label="Toggle password visibility"> <i data-lucide="eye" style="width:18px;height:18px;"></i> </button>
+      </div>
+      <div class="flex justify-end mb-6">
+       <button type="button" onclick="showView('forgot')" class="text-xs text-emerald-400 hover:text-emerald-300 transition-colors">Forgot password?</button>
+      </div><button type="submit" id="btn-login" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm">Sign In</button>
+     </form>
+     <p class="text-center mt-6 text-sm text-white/40">Don't have an account? <button onclick="showView('register')" class="text-emerald-400 hover:text-emerald-300 font-medium">Register</button></p>
+    </div>
+   </div><!-- REGISTER VIEW -->
+   <div id="view-register" class="fade-in w-full max-w-md mx-auto p-4 hidden">
+    <div class="text-center mb-6">
+     <h1 class="text-2xl font-bold text-white" style="font-family:'Playfair Display',serif;">Create Account</h1>
+     <p class="mt-1 text-emerald-300/60 text-sm">Start managing your expenses today</p>
+    </div>
+    <div class="glass rounded-2xl p-8">
+     <form id="form-register" onsubmit="return false;">
+      <label for="reg-name" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Full Name</label>
+      <div class="relative mb-4">
+       <i data-lucide="user" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="reg-name" type="text" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="John Doe" required>
+      </div><label for="reg-phone" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Phone Number</label>
+      <div class="relative mb-4">
+       <i data-lucide="phone" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="reg-phone" type="tel" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="98765 43210" required>
+      </div><label for="reg-pass" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Password</label>
+      <div class="relative mb-1">
+       <i data-lucide="lock" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="reg-pass" type="password" class="input-field w-full rounded-xl py-3 pl-10 pr-12 text-sm" placeholder="Min 6 characters" required oninput="updateStrength(this.value)"> <button type="button" onclick="togglePass('reg-pass', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60" aria-label="Toggle password visibility"> <i data-lucide="eye" style="width:18px;height:18px;"></i> </button>
+      </div>
+      <div class="mb-4 mt-2 flex items-center gap-2">
+       <div class="flex-1 bg-white/10 rounded-full overflow-hidden h-1">
+        <div id="strength-bar" class="password-strength-bar" style="width:0%;background:#ef4444;"></div>
+       </div><span id="strength-text" class="text-xs text-white/30">—</span>
+      </div><label for="reg-confirm" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Confirm Password</label>
+      <div class="relative mb-5">
+       <i data-lucide="lock" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="reg-confirm" type="password" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="Re-enter password" required>
+      </div><!-- CAPTCHA --> <label class="block text-xs text-emerald-300/60 mb-2 uppercase tracking-wider">Verify you're human</label>
+      <div class="flex items-center gap-3 mb-5">
+       <div id="captcha-display" class="captcha-box flex-1 text-center py-3 rounded-xl text-emerald-300" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.08);"></div><button type="button" onclick="generateCaptcha()" class="btn-secondary p-3 rounded-xl text-white/60 hover:text-white" aria-label="Refresh captcha"> <i data-lucide="refresh-cw" style="width:18px;height:18px;"></i> </button>
+      </div>
+      <div class="relative mb-6">
+       <i data-lucide="shield" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="captcha-input" type="text" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="Enter captcha code" required autocomplete="off">
+      </div><button type="submit" id="btn-register" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm">Create Account</button>
+     </form>
+     <p class="text-center mt-6 text-sm text-white/40">Already have an account? <button onclick="showView('login')" class="text-emerald-400 hover:text-emerald-300 font-medium">Sign In</button></p>
+    </div>
+   </div><!-- FORGOT PASSWORD VIEW -->
+   <div id="view-forgot" class="fade-in w-full max-w-md mx-auto p-4 hidden">
+    <div class="text-center mb-6">
+     <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-3" style="background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);">
+      <i data-lucide="key" style="width:28px;height:28px;color:#6ee7b7;"></i>
+     </div>
+     <h1 class="text-2xl font-bold text-white" style="font-family:'Playfair Display',serif;">Reset Password</h1>
+     <p class="mt-1 text-emerald-300/60 text-sm">Enter your phone number to get a reset code</p>
+    </div>
+    <div class="glass rounded-2xl p-8">
+     <!-- Step 1: phone -->
+     <div id="forgot-step1">
+      <form id="form-forgot-phone" onsubmit="return false;">
+       <label for="forgot-phone" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Phone Number</label>
+       <div class="relative mb-6">
+        <i data-lucide="phone" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="forgot-phone" type="tel" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="98765 43210" required>
+       </div><button type="submit" id="btn-forgot-send" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm">Send Reset Code</button>
+      </form>
+     </div><!-- Step 2: code + new password -->
+     <div id="forgot-step2" class="hidden">
+      <form id="form-forgot-reset" onsubmit="return false;">
+       <p class="text-emerald-300/70 text-sm mb-4">A 6-digit code has been sent to your phone <span class="text-white font-medium" id="forgot-phone-display"></span></p><label for="forgot-code" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Reset Code</label>
+       <div class="relative mb-4">
+        <i data-lucide="hash" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="forgot-code" type="text" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm tracking-widest text-center" placeholder="• • • • • •" maxlength="6" required>
+       </div><label for="forgot-newpass" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">New Password</label>
+       <div class="relative mb-4">
+        <i data-lucide="lock" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="forgot-newpass" type="password" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="Enter new password" required>
+       </div><button type="submit" id="btn-forgot-reset" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm">Reset Password</button>
+      </form>
+     </div>
+     <p class="text-center mt-6 text-sm text-white/40"><button onclick="showView('login')" class="text-emerald-400 hover:text-emerald-300 font-medium flex items-center justify-center gap-1 mx-auto"> <i data-lucide="arrow-left" style="width:14px;height:14px;"></i> Back to Sign In </button></p>
+    </div>
+   </div><!-- DASHBOARD VIEW (after login) -->
+   <div id="view-dashboard" class="fade-in w-full h-full max-w-4xl mx-auto p-4 hidden overflow-auto">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8 sticky top-0 bg-opacity-90 z-20" style="background:#0c1220;">
+     <div>
+      <h1 class="text-2xl font-bold text-white" style="font-family:'Playfair Display',serif;">Dashboard</h1>
+      <p class="text-emerald-300/60 text-sm">Welcome, <span id="dash-username" class="text-emerald-300">User</span></p>
+     </div>
+     <div class="flex items-center gap-3">
+      <button onclick="toggleMenu()" id="menu-btn" class="btn-secondary p-3 rounded-xl text-white/70 hover:text-white transition-colors"> <i data-lucide="menu" style="width:20px;height:20px;"></i> </button> <button onclick="logout()" class="btn-secondary px-4 py-2 rounded-xl text-white/70 text-sm flex items-center gap-2"> <i data-lucide="log-out" style="width:16px;height:16px;"></i> Logout </button>
+     </div>
+    </div><!-- Menu Modal -->
+    <div id="menu-modal" class="hidden fixed inset-0 z-40 p-4">
+     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="toggleMenu()"></div>
+     <div class="relative w-full max-w-sm mx-auto mt-16 glass rounded-2xl p-6">
+      <button onclick="toggleMenu()" class="absolute top-4 right-4 text-white/50 hover:text-white"> <i data-lucide="x" style="width:20px;height:20px;"></i> </button>
+      <nav class="space-y-3 mt-4">
+       <button onclick="showDashTab('home')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-white hover:bg-white/10 transition-colors"> <i data-lucide="home" style="width:18px;height:18px;"></i> <span>Home</span> </button> <button onclick="showDashTab('add-expense')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-white hover:bg-white/10 transition-colors"> <i data-lucide="plus-circle" style="width:18px;height:18px;"></i> <span>Add Expense</span> </button> <button onclick="showDashTab('history')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-white hover:bg-white/10 transition-colors"> <i data-lucide="history" style="width:18px;height:18px;"></i> <span>History</span> </button> <button onclick="showDashTab('family')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left text-white hover:bg-white/10 transition-colors"> <i data-lucide="users" style="width:18px;height:18px;"></i> <span>Family Account</span> </button>
+      </nav>
+     </div>
+    </div><!-- HOME TAB -->
+    <div id="dash-home" class="space-y-6">
+     <!-- Summary Cards -->
+     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass rounded-2xl p-6">
+       <div class="flex items-center justify-between mb-2">
+        <p class="text-emerald-300/60 text-sm">Total Expenses</p><i data-lucide="trending-up" style="width:18px;height:18px;color:#6ee7b7;"></i>
+       </div>
+       <p class="text-3xl font-bold text-white">₹<span id="total-expense">0</span></p>
+       <p class="text-emerald-300/50 text-xs mt-2">This month</p>
+      </div>
+      <div class="glass rounded-2xl p-6">
+       <div class="flex items-center justify-between mb-2">
+        <p class="text-emerald-300/60 text-sm">Avg Expense</p><i data-lucide="bar-chart-3" style="width:18px;height:18px;color:#6ee7b7;"></i>
+       </div>
+       <p class="text-3xl font-bold text-white">₹<span id="avg-expense">0</span></p>
+       <p class="text-emerald-300/50 text-xs mt-2">Per transaction</p>
+      </div>
+      <div class="glass rounded-2xl p-6">
+       <div class="flex items-center justify-between mb-2">
+        <p class="text-emerald-300/60 text-sm">Transactions</p><i data-lucide="credit-card" style="width:18px;height:18px;color:#6ee7b7;"></i>
+       </div>
+       <p class="text-3xl font-bold text-white"><span id="total-count">0</span></p>
+       <p class="text-emerald-300/50 text-xs mt-2">Total count</p>
+      </div>
+     </div><!-- Tips Section -->
+     <div class="glass rounded-2xl p-6">
+      <h3 class="text-white font-semibold text-lg mb-4 flex items-center gap-2"><i data-lucide="lightbulb" style="width:20px;height:20px;color:#fbbf24;"></i> Money-Saving Tips</h3>
+      <div class="space-y-3">
+       <div class="flex gap-3 p-3 rounded-xl" style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);">
+        <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style="background:rgba(251,191,36,0.3);">
+         <span class="text-yellow-200 font-bold text-sm">1</span>
+        </div>
+        <div>
+         <p class="text-white text-sm font-medium">Track Everything</p>
+         <p class="text-white/50 text-xs">Log all expenses, no matter how small. Small purchases add up!</p>
+        </div>
+       </div>
+       <div class="flex gap-3 p-3 rounded-xl" style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);">
+        <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style="background:rgba(34,197,94,0.3);">
+         <span class="text-green-200 font-bold text-sm">2</span>
+        </div>
+        <div>
+         <p class="text-white text-sm font-medium">Set Category Limits</p>
+         <p class="text-white/50 text-xs">Assign budgets to each category and review regularly.</p>
+        </div>
+       </div>
+       <div class="flex gap-3 p-3 rounded-xl" style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);">
+        <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style="background:rgba(59,130,246,0.3);">
+         <span class="text-blue-200 font-bold text-sm">3</span>
+        </div>
+        <div>
+         <p class="text-white text-sm font-medium">Review Weekly</p>
+         <p class="text-white/50 text-xs">Check your history weekly to spot unnecessary spending patterns.</p>
+        </div>
+       </div>
+       <div class="flex gap-3 p-3 rounded-xl" style="background:rgba(168,85,247,0.08);border:1px solid rgba(168,85,247,0.2);">
+        <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center" style="background:rgba(168,85,247,0.3);">
+         <span class="text-purple-200 font-bold text-sm">4</span>
+        </div>
+        <div>
+         <p class="text-white text-sm font-medium">Use 50/30/20 Rule</p>
+         <p class="text-white/50 text-xs">50% needs, 30% wants, 20% savings. Keep it balanced!</p>
+        </div>
+       </div>
+      </div>
+     </div><!-- Recent Expenses -->
+     <div class="glass rounded-2xl p-6">
+      <h3 class="text-white font-semibold text-lg mb-4">Recent Expenses</h3>
+      <div id="recent-list" class="space-y-2">
+       <p class="text-white/40 text-sm text-center py-8">No expenses yet. Add one to get started!</p>
+      </div>
+     </div>
+    </div><!-- FAMILY ACCOUNT TAB -->
+    <div id="dash-family" class="hidden space-y-6"><!-- Family Status -->
+     <div id="family-status-individual" class="glass rounded-2xl p-6">
+      <h3 class="text-white font-semibold text-lg mb-4">Create or Join Family</h3>
+      <div class="space-y-3"><button onclick="showFamilyModal('create')" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2"> <i data-lucide="users" style="width:18px;height:18px;"></i> Create Family Account </button> <button onclick="showFamilyModal('join')" class="btn-secondary w-full py-3 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2"> <i data-lucide="user-plus" style="width:18px;height:18px;"></i> Join Family </button>
+      </div>
+     </div><!-- Family Head View -->
+     <div id="family-status-head" class="hidden space-y-6">
+      <div class="glass rounded-2xl p-6">
+       <div class="flex items-center justify-between mb-4">
+        <div>
+         <p class="text-emerald-300/60 text-sm">Family Head</p>
+         <h3 class="text-white font-semibold text-lg" id="family-name-display">My Family</h3>
+        </div>
+        <div class="text-right">
+         <p class="text-emerald-300 text-sm font-mono bg-white/10 px-3 py-2 rounded-lg" id="family-code-display">CODE: XXXXX</p>
+        </div>
+       </div><button onclick="copyFamilyCode()" class="btn-secondary w-full py-2 rounded-xl text-white/70 text-sm">Copy Family Code</button>
+      </div><!-- Join Requests -->
+      <div class="glass rounded-2xl p-6">
+       <h3 class="text-white font-semibold text-lg mb-4">Join Requests</h3>
+       <div id="join-requests-list" class="space-y-2">
+        <p class="text-white/40 text-sm text-center py-4">No pending requests</p>
+       </div>
+      </div><!-- Family Members -->
+      <div class="glass rounded-2xl p-6">
+       <h3 class="text-white font-semibold text-lg mb-4">Family Members</h3>
+       <div id="family-members-list" class="space-y-2">
+        <p class="text-white/40 text-sm text-center py-4">No members yet</p>
+       </div>
+      </div><!-- Family Expenses -->
+      <div class="glass rounded-2xl p-6">
+       <h3 class="text-white font-semibold text-lg mb-4">All Family Expenses</h3>
+       <div id="family-expenses-list" class="space-y-2">
+        <p class="text-white/40 text-sm text-center py-4">No expenses yet</p>
+       </div>
+      </div>
+     </div><!-- Family Member View -->
+     <div id="family-status-member" class="hidden space-y-6">
+      <div class="glass rounded-2xl p-6">
+       <div>
+        <p class="text-emerald-300/60 text-sm">Family Member</p>
+        <h3 class="text-white font-semibold text-lg" id="family-name-member">Connected to Family</h3>
+        <p class="text-white/40 text-xs mt-2">Head: <span id="family-head-display">Loading...</span></p>
+       </div><button onclick="leaveFamilyConfirm()" class="btn-secondary w-full py-2 rounded-xl text-red-400/70 hover:text-red-300 text-sm mt-4">Leave Family</button>
+      </div><!-- Family Expenses for Member -->
+      <div class="glass rounded-2xl p-6">
+       <h3 class="text-white font-semibold text-lg mb-4">Family Expenses</h3>
+       <div id="family-expenses-member-list" class="space-y-2">
+        <p class="text-white/40 text-sm text-center py-4">No expenses yet</p>
+       </div>
+      </div>
+     </div>
+    </div><!-- Create Family Modal -->
+    <div id="create-family-modal" class="hidden fixed inset-0 z-40 p-4">
+     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeFamilyModal()"></div>
+     <div class="relative w-full max-w-sm mx-auto mt-20 glass rounded-2xl p-6"><button onclick="closeFamilyModal()" class="absolute top-4 right-4 text-white/50 hover:text-white"> <i data-lucide="x" style="width:20px;height:20px;"></i> </button>
+      <h3 class="text-white font-semibold text-lg mb-4">Create Family Account</h3><input id="family-name-input" type="text" class="input-field w-full rounded-xl py-3 px-4 text-sm mb-4" placeholder="Family name (e.g., The Johnsons)">
+      <div class="flex gap-3"><button type="button" onclick="closeFamilyModal()" class="btn-secondary flex-1 py-2 rounded-xl text-white/70 text-sm">Cancel</button> <button type="button" onclick="createFamilyAccount()" class="btn-primary flex-1 py-2 rounded-xl text-white text-sm">Create</button>
+      </div>
+     </div>
+    </div><!-- Join Family Modal -->
+    <div id="join-family-modal" class="hidden fixed inset-0 z-40 p-4">
+     <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeFamilyModal()"></div>
+     <div class="relative w-full max-w-sm mx-auto mt-20 glass rounded-2xl p-6"><button onclick="closeFamilyModal()" class="absolute top-4 right-4 text-white/50 hover:text-white"> <i data-lucide="x" style="width:20px;height:20px;"></i> </button>
+      <h3 class="text-white font-semibold text-lg mb-4">Join Family</h3>
+      <p class="text-white/60 text-sm mb-4">Enter the family code given by the family head</p><input id="join-code-input" type="text" class="input-field w-full rounded-xl py-3 px-4 text-sm mb-4 uppercase" placeholder="Family code" maxlength="6">
+      <div class="flex gap-3"><button type="button" onclick="closeFamilyModal()" class="btn-secondary flex-1 py-2 rounded-xl text-white/70 text-sm">Cancel</button> <button type="button" onclick="joinFamilyRequest()" class="btn-primary flex-1 py-2 rounded-xl text-white text-sm">Send Request</button>
+      </div>
+     </div>
+    </div>
+    <div id="dash-add-expense" class="hidden">
+     <div class="glass rounded-2xl p-8 max-w-lg mx-auto">
+      <h2 class="text-white text-xl font-semibold mb-6">Add Expense</h2>
+      <form id="form-add-expense" onsubmit="return false;">
+       <label for="exp-amount" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Amount</label>
+       <div class="relative mb-4">
+        <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.3);font-weight:600;">₹</span> <input id="exp-amount" type="number" step="0.01" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="0.00" required>
+       </div><label for="exp-reason" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Reason</label>
+       <div class="relative mb-4">
+        <i data-lucide="message-square" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="exp-reason" type="text" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" placeholder="e.g., Lunch at cafe" required>
+       </div><label for="exp-category" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Category</label>
+       <div class="flex gap-2 mb-4">
+        <select id="exp-category" class="input-field flex-1 rounded-xl py-3 px-4 text-sm" required> <option value="">Select category</option> <option value="Food">🍔 Food</option> <option value="Entertainment">🎬 Entertainment</option> <option value="Transportation">🚗 Transportation</option> <option value="Shopping">🛍️ Shopping</option> <option value="Utilities">💡 Utilities</option> <option value="Health">⚕️ Health</option> <option value="Education">📚 Education</option> <option value="Travel">✈️ Travel</option> </select> <button type="button" onclick="showCustomCategory()" class="btn-secondary px-4 rounded-xl text-white/70 hover:text-white transition-colors"> <i data-lucide="plus" style="width:18px;height:18px;"></i> </button>
+       </div><!-- Custom Category Modal -->
+       <div id="custom-cat-modal" class="hidden fixed inset-0 z-40 p-4">
+        <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" onclick="closeCustomCategory()"></div>
+        <div class="relative w-full max-w-sm mx-auto mt-20 glass rounded-2xl p-6">
+         <h3 class="text-white font-semibold mb-4">Add Custom Category</h3><input id="custom-cat-name" type="text" class="input-field w-full rounded-xl py-3 px-4 text-sm mb-4" placeholder="Category name" maxlength="20">
+         <div class="flex gap-3">
+          <button type="button" onclick="closeCustomCategory()" class="btn-secondary flex-1 py-2 rounded-xl text-white/70 text-sm">Cancel</button> <button type="button" onclick="addCustomCategory()" class="btn-primary flex-1 py-2 rounded-xl text-white text-sm">Add</button>
+         </div>
+        </div>
+       </div><label for="exp-date" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Date</label>
+       <div class="relative mb-6">
+        <i data-lucide="calendar" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:rgba(255,255,255,0.3);"></i> <input id="exp-date" type="date" class="input-field w-full rounded-xl py-3 pl-10 pr-4 text-sm" required>
+       </div><button type="submit" id="btn-add-exp" class="btn-primary w-full py-3 rounded-xl text-white font-semibold text-sm">Add Expense</button>
+      </form>
+     </div>
+    </div><!-- HISTORY TAB -->
+    <div id="dash-history" class="hidden">
+     <div class="glass rounded-2xl p-6">
+      <h2 class="text-white text-xl font-semibold mb-6">Expense History</h2><!-- Filters -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+       <div>
+        <label for="hist-year" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Year</label> <select id="hist-year" class="input-field w-full rounded-xl py-2 px-3 text-sm" onchange="filterExpenses()"> <option value="">All Years</option> </select>
+       </div>
+       <div>
+        <label for="hist-month" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Month</label> <select id="hist-month" class="input-field w-full rounded-xl py-2 px-3 text-sm" onchange="filterExpenses()"> <option value="">All Months</option> <option value="01">January</option> <option value="02">February</option> <option value="03">March</option> <option value="04">April</option> <option value="05">May</option> <option value="06">June</option> <option value="07">July</option> <option value="08">August</option> <option value="09">September</option> <option value="10">October</option> <option value="11">November</option> <option value="12">December</option> </select>
+       </div>
+       <div>
+        <label for="hist-day" class="block text-xs text-emerald-300/60 mb-1 uppercase tracking-wider">Day</label> <select id="hist-day" class="input-field w-full rounded-xl py-2 px-3 text-sm" onchange="filterExpenses()"> <option value="">All Days</option> </select>
+       </div>
+      </div><!-- Expenses List -->
+      <div id="history-list" class="space-y-2">
+       <p class="text-white/40 text-sm text-center py-8">No expenses to show</p>
+      </div>
+     </div>
+    </div>
+   </div>
+  </main>
+  <script>
+// --- State ---
+let users = [];
+let expenses = [];
+let customCategories = [];
+let captchaCode = '';
+let currentUser = null;
+let forgotResetCode = '';
+let forgotPhoneNum = '';
+let families = [];
+let familyRequests = [];
+
+// Demo account
+const demoAccount = { username: 'demo', phone: '9876543210', password_hash: simpleHash('demo123'), created_at: new Date().toISOString() };
+
+// --- Config ---
+const defaultConfig = {
+  app_title: 'Expense Handler',
+  tagline: 'Track every penny, master your money',
+  background_color: '#0c1220',
+  surface_color: 'rgba(255,255,255,0.07)',
+  text_color: '#f0f0f0',
+  primary_action_color: '#10b981',
+  secondary_action_color: '#6ee7b7',
+  font_family: 'DM Sans',
+  font_size: 14
+};
+
+// --- Element SDK ---
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => {
+    const t = config.app_title || defaultConfig.app_title;
+    const tg = config.tagline || defaultConfig.tagline;
+    const el = document.getElementById('el-title');
+    if (el) el.textContent = t;
+    const el2 = document.getElementById('el-tagline');
+    if (el2) el2.textContent = tg;
+
+    const bg = config.background_color || defaultConfig.background_color;
+    document.body.style.background = bg;
+    const txt = config.text_color || defaultConfig.text_color;
+    document.body.style.color = txt;
+    const font = config.font_family || defaultConfig.font_family;
+    document.body.style.fontFamily = `${font}, DM Sans, sans-serif`;
+    const fs = config.font_size || defaultConfig.font_size;
+    document.body.style.fontSize = fs + 'px';
+  },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+      { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } },
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+    fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } },
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ['app_title', config.app_title || defaultConfig.app_title],
+    ['tagline', config.tagline || defaultConfig.tagline],
+  ])
+});
+
+// --- Data SDK ---
+const dataHandler = {
+  onDataChanged(data) {
+    users = [demoAccount, ...data.filter(d => d.password_hash)];
+    expenses = data.filter(d => d.user_phone && d.amount);
+    families = data.filter(d => d.family_code && d.family_head_phone);
+    familyRequests = data.filter(d => d.family_id && d.member_phone && d.status);
+    updateDashboard();
+  }
+};
+(async () => {
+  const r = await window.dataSdk.init(dataHandler);
+  if (!r.isOk) console.error('Data SDK init failed');
+})();
+
+// --- Views ---
+function showView(name) {
+  ['login','register','forgot','dashboard'].forEach(v => {
+    const el = document.getElementById('view-' + v);
+    if (el) { el.classList.add('hidden'); el.classList.remove('fade-in'); }
+  });
+  const target = document.getElementById('view-' + name);
+  if (target) { target.classList.remove('hidden'); target.classList.add('fade-in'); }
+  if (name === 'register') generateCaptcha();
+  if (name === 'forgot') { document.getElementById('forgot-step1').classList.remove('hidden'); document.getElementById('forgot-step2').classList.add('hidden'); }
+  if (name === 'dashboard') {
+    document.getElementById('exp-date').valueAsDate = new Date();
+    showDashTab('home');
+  }
+  lucide.createIcons();
+}
+
+// --- Dashboard Tabs ---
+function showDashTab(tab) {
+  ['home','add-expense','history','family'].forEach(t => {
+    const el = document.getElementById('dash-' + t);
+    if (el) el.classList.add('hidden');
+  });
+  const target = document.getElementById('dash-' + tab);
+  if (target) target.classList.remove('hidden');
+  if (tab === 'history') populateHistoryFilters();
+  if (tab === 'family') updateFamilyView();
+  toggleMenu();
+  lucide.createIcons();
+}
+
+function toggleMenu() {
+  const modal = document.getElementById('menu-modal');
+  modal.classList.toggle('hidden');
+}
+
+// Attach event listeners to all forms
+const loginForm = document.getElementById('form-login');
+if (loginForm) loginForm.addEventListener('submit', handleLogin);
+
+const regForm = document.getElementById('form-register');
+if (regForm) regForm.addEventListener('submit', handleRegister);
+
+const forgotPhoneForm = document.getElementById('form-forgot-phone');
+if (forgotPhoneForm) forgotPhoneForm.addEventListener('submit', handleForgotPhone);
+
+const forgotResetForm = document.getElementById('form-forgot-reset');
+if (forgotResetForm) forgotResetForm.addEventListener('submit', handleForgotReset);
+
+const addExpForm = document.getElementById('form-add-expense');
+if (addExpForm) addExpForm.addEventListener('submit', handleAddExpense);
+
+// Touch event helpers for mobile - ensure buttons respond to taps
+document.addEventListener('touchstart', function(e) {
+  const el = e.target.closest('button, input[type="submit"], a, select');
+  if (el) {
+    el.style.opacity = '0.7';
+  }
+}, { passive: true });
+
+document.addEventListener('touchend', function(e) {
+  const el = e.target.closest('button, input[type="submit"], a, select');
+  if (el) {
+    el.style.opacity = '1';
+  }
+}, { passive: true });
+
+document.addEventListener('touchcancel', function(e) {
+  const el = e.target.closest('button, input[type="submit"], a, select');
+  if (el) {
+    el.style.opacity = '1';
+  }
+}, { passive: true });
+
+// --- Toast ---
+function showToast(msg, type) {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast toast-' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+// --- Captcha ---
+function generateCaptcha() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  captchaCode = '';
+  for (let i = 0; i < 5; i++) captchaCode += chars[Math.floor(Math.random() * chars.length)];
+  document.getElementById('captcha-display').textContent = captchaCode;
+}
+
+// --- Password Strength ---
+function updateStrength(pw) {
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const bar = document.getElementById('strength-bar');
+  const txt = document.getElementById('strength-text');
+  const levels = [
+    { w: '0%', c: '#ef4444', t: '—' },
+    { w: '20%', c: '#ef4444', t: 'Weak' },
+    { w: '40%', c: '#f59e0b', t: 'Fair' },
+    { w: '60%', c: '#eab308', t: 'Good' },
+    { w: '80%', c: '#22c55e', t: 'Strong' },
+    { w: '100%', c: '#10b981', t: 'Excellent' },
+  ];
+  const l = levels[score];
+  bar.style.width = l.w; bar.style.background = l.c; txt.textContent = l.t; txt.style.color = l.c;
+}
+
+// --- Toggle Password ---
+function togglePass(id, btn) {
+  const inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  const icon = btn.querySelector('i');
+  icon.setAttribute('data-lucide', inp.type === 'password' ? 'eye' : 'eye-off');
+  lucide.createIcons();
+}
+
+// --- Simple hash (for demo) ---
+function simpleHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) { h = ((h << 5) - h) + str.charCodeAt(i); h |= 0; }
+  return 'h' + Math.abs(h).toString(36);
+}
+
+// --- Custom Category ---
+function showCustomCategory() {
+  document.getElementById('custom-cat-modal').classList.remove('hidden');
+}
+
+function closeCustomCategory() {
+  document.getElementById('custom-cat-modal').classList.add('hidden');
+  document.getElementById('custom-cat-name').value = '';
+}
+
+function addCustomCategory() {
+  const name = document.getElementById('custom-cat-name').value.trim();
+  if (!name) { showToast('Enter category name', 'error'); return; }
+  if (customCategories.includes(name)) { showToast('Category already exists', 'error'); return; }
+  customCategories.push(name);
+  const sel = document.getElementById('exp-category');
+  const opt = document.createElement('option');
+  opt.value = name;
+  opt.textContent = name;
+  sel.appendChild(opt);
+  sel.value = name;
+  closeCustomCategory();
+  lucide.createIcons();
+}
+
+// --- Logout ---
+function logout() {
+  currentUser = null;
+  document.getElementById('form-login').reset();
+  document.getElementById('form-register').reset();
+  document.getElementById('form-add-expense').reset();
+  document.getElementById('login-id').value = '';
+  document.getElementById('reg-phone').value = '+91';
+  showView('login');
+  showToast('Logged out successfully', 'success');
+}
+
+// --- Family Account ---
+function showFamilyModal(type) {
+  if (type === 'create') {
+    document.getElementById('create-family-modal').classList.remove('hidden');
+  } else if (type === 'join') {
+    document.getElementById('join-family-modal').classList.remove('hidden');
+  }
+}
+
+function closeFamilyModal() {
+  document.getElementById('create-family-modal').classList.add('hidden');
+  document.getElementById('join-family-modal').classList.add('hidden');
+  document.getElementById('family-name-input').value = '';
+  document.getElementById('join-code-input').value = '';
+}
+
+async function createFamilyAccount() {
+  const familyName = document.getElementById('family-name-input').value.trim();
+  if (!familyName) { showToast('Enter family name', 'error'); return; }
+  if (!currentUser) { showToast('Not logged in', 'error'); return; }
+  
+  const familyCode = String(Math.random()).substring(2, 8).toUpperCase();
+  if (families.length >= 999) { showToast('Max family limit reached', 'error'); return; }
+
+  const result = await window.dataSdk.create({
+    family_code: familyCode,
+    family_head_phone: currentUser.phone,
+    family_name: familyName,
+    is_family_head: true,
+    join_requests: '',
+    status: 'active'
+  });
+
+  if (result.isOk) {
+    showToast('Family created! Code: ' + familyCode, 'success');
+    closeFamilyModal();
+    updateFamilyView();
+  } else {
+    showToast('Failed to create family', 'error');
+  }
+}
+
+async function joinFamilyRequest() {
+  const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+  if (!code) { showToast('Enter family code', 'error'); return; }
+  if (!currentUser) { showToast('Not logged in', 'error'); return; }
+  
+  const family = families.find(f => f.family_code === code);
+  if (!family) { showToast('Family code not found', 'error'); return; }
+  
+  if (familyRequests.length >= 999) { showToast('Max requests limit reached', 'error'); return; }
+
+  const result = await window.dataSdk.create({
+    family_id: family.family_code,
+    member_phone: currentUser.phone,
+    status: 'pending'
+  });
+
+  if (result.isOk) {
+    showToast('Join request sent!', 'success');
+    closeFamilyModal();
+  } else {
+    showToast('Failed to send request', 'error');
+  }
+}
+
+function updateFamilyView() {
+  if (!currentUser) return;
+  
+  const myFamily = families.find(f => f.family_head_phone === currentUser.phone);
+  const joined = families.find(f => f.family_code && !familyRequests.find(r => r.family_id === f.family_code && r.member_phone === currentUser.phone && r.status === 'pending'));
+  
+  const individual = document.getElementById('family-status-individual');
+  const head = document.getElementById('family-status-head');
+  const member = document.getElementById('family-status-member');
+  
+  individual.classList.add('hidden');
+  head.classList.add('hidden');
+  member.classList.add('hidden');
+  
+  if (myFamily) {
+    head.classList.remove('hidden');
+    document.getElementById('family-name-display').textContent = myFamily.family_name;
+    document.getElementById('family-code-display').textContent = 'CODE: ' + myFamily.family_code;
+    updateJoinRequests(myFamily.family_code);
+    updateFamilyMembers(myFamily.family_code);
+    updateFamilyExpenses(myFamily.family_code);
+  } else {
+    individual.classList.remove('hidden');
+  }
+}
+
+function updateJoinRequests(familyCode) {
+  const requests = familyRequests.filter(r => r.family_id === familyCode && r.status === 'pending');
+  const list = document.getElementById('join-requests-list');
+  list.innerHTML = requests.length ? '' : '<p class="text-white/40 text-sm text-center py-4">No pending requests</p>';
+  
+  requests.forEach(req => {
+    const user = users.find(u => u.phone === req.member_phone);
+    const item = document.createElement('div');
+    item.className = 'flex items-center justify-between p-3 rounded-lg border border-white/10';
+    item.innerHTML = `
+      <div>
+        <p class="text-white font-medium text-sm">${user ? user.username : req.member_phone}</p>
+        <p class="text-white/40 text-xs">${req.member_phone}</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="approveRequest('${req.__backendId}')" class="btn-primary px-3 py-1 text-xs rounded-lg">Approve</button>
+        <button onclick="rejectRequest('${req.__backendId}')" class="btn-secondary px-3 py-1 text-xs rounded-lg">Reject</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+async function approveRequest(requestId) {
+  const req = familyRequests.find(r => r.__backendId === requestId);
+  if (!req) { showToast('Request not found', 'error'); return; }
+  
+  const updated = { ...req, status: 'approved' };
+  const result = await window.dataSdk.update(updated);
+  
+  if (result.isOk) {
+    showToast('Request approved!', 'success');
+    updateFamilyView();
+  } else {
+    showToast('Failed to approve', 'error');
+  }
+}
+
+async function rejectRequest(requestId) {
+  const req = familyRequests.find(r => r.__backendId === requestId);
+  if (!req) { showToast('Request not found', 'error'); return; }
+  
+  const result = await window.dataSdk.delete(req);
+  
+  if (result.isOk) {
+    showToast('Request rejected', 'success');
+    updateFamilyView();
+  } else {
+    showToast('Failed to reject', 'error');
+  }
+}
+
+function updateFamilyMembers(familyCode) {
+  const approved = familyRequests.filter(r => r.family_id === familyCode && r.status === 'approved');
+  const list = document.getElementById('family-members-list');
+  list.innerHTML = approved.length ? '' : '<p class="text-white/40 text-sm text-center py-4">No members yet</p>';
+  
+  approved.forEach(member => {
+    const user = users.find(u => u.phone === member.member_phone);
+    const item = document.createElement('div');
+    item.className = 'flex items-center justify-between p-3 rounded-lg border border-white/10';
+    item.innerHTML = `
+      <div>
+        <p class="text-white font-medium text-sm">${user ? user.username : member.member_phone}</p>
+        <p class="text-white/40 text-xs">${member.member_phone}</p>
+      </div>
+      <button onclick="removeMember('${member.__backendId}')" class="btn-secondary px-3 py-1 text-xs rounded-lg text-red-400">Remove</button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+async function removeMember(requestId) {
+  const req = familyRequests.find(r => r.__backendId === requestId);
+  if (!req) { showToast('Member not found', 'error'); return; }
+  
+  const result = await window.dataSdk.delete(req);
+  
+  if (result.isOk) {
+    showToast('Member removed', 'success');
+    updateFamilyView();
+  } else {
+    showToast('Failed to remove member', 'error');
+  }
+}
+
+function updateFamilyExpenses(familyCode) {
+  const family = families.find(f => f.family_code === familyCode);
+  const approved = familyRequests.filter(r => r.family_id === familyCode && r.status === 'approved');
+  const memberPhones = [family.family_head_phone, ...approved.map(m => m.member_phone)];
+  const familyExpenses = expenses.filter(e => memberPhones.includes(e.user_phone));
+  
+  const list = document.getElementById('family-expenses-list');
+  list.innerHTML = familyExpenses.length ? '' : '<p class="text-white/40 text-sm text-center py-4">No expenses yet</p>';
+  
+  familyExpenses.sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date)).forEach(exp => {
+    const user = users.find(u => u.phone === exp.user_phone);
+    const item = document.createElement('div');
+    item.className = 'flex items-center justify-between p-3 rounded-lg border border-white/10';
+    item.innerHTML = `
+      <div>
+        <p class="text-white font-medium text-sm">${exp.reason}</p>
+        <p class="text-white/40 text-xs">${user ? user.username : exp.user_phone} • ${new Date(exp.expense_date).toLocaleDateString()}</p>
+      </div>
+      <p class="text-emerald-300 font-semibold">₹${exp.amount.toFixed(2)}</p>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function leaveFamilyConfirm() {
+  if (confirm('Are you sure you want to leave the family? You can always rejoin with the family code.')) {
+    leaveFamily();
+  }
+}
+
+async function leaveFamily() {
+  if (!currentUser) { showToast('Not logged in', 'error'); return; }
+  
+  const req = familyRequests.find(r => r.member_phone === currentUser.phone && r.status === 'approved');
+  if (!req) { showToast('Not a family member', 'error'); return; }
+  
+  const result = await window.dataSdk.delete(req);
+  
+  if (result.isOk) {
+    showToast('Left family', 'success');
+    updateFamilyView();
+  } else {
+    showToast('Failed to leave family', 'error');
+  }
+}
+
+function copyFamilyCode() {
+  const code = document.getElementById('family-code-display').textContent.replace('CODE: ', '');
+  navigator.clipboard.writeText(code);
+  showToast('Family code copied!', 'success');
+}
+function updateDashboard() {
+  const userExpenses = expenses.filter(e => e.user_phone === currentUser.phone);
+  const now = new Date();
+  const thisMonth = userExpenses.filter(e => {
+    const d = new Date(e.expense_date);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  
+  const total = thisMonth.reduce((sum, e) => sum + e.amount, 0);
+  const avg = thisMonth.length > 0 ? (total / thisMonth.length).toFixed(2) : 0;
+  
+  document.getElementById('total-expense').textContent = total.toFixed(2);
+  document.getElementById('avg-expense').textContent = avg;
+  document.getElementById('total-count').textContent = thisMonth.length;
+  
+  // Recent expenses
+  const recent = userExpenses.sort((a,b) => new Date(b.expense_date) - new Date(a.expense_date)).slice(0, 5);
+  const recList = document.getElementById('recent-list');
+  recList.innerHTML = recent.length ? '' : '<p class="text-white/40 text-sm text-center py-8">No expenses yet. Add one to get started!</p>';
+  recent.forEach(exp => {
+    const item = document.createElement('div');
+    item.className = 'flex items-center justify-between p-3 rounded-lg hover:bg-white/5 transition-colors';
+    item.innerHTML = `
+      <div class="flex-1">
+        <p class="text-white font-medium text-sm">${exp.reason}</p>
+        <p class="text-white/40 text-xs">${exp.category} • ${new Date(exp.expense_date).toLocaleDateString()}</p>
+      </div>
+      <p class="text-emerald-300 font-semibold">₹${exp.amount.toFixed(2)}</p>
+    `;
+    recList.appendChild(item);
+  });
+}
+
+// --- History Filter ---
+function populateHistoryFilters() {
+  const userExpenses = expenses.filter(e => e.user_phone === currentUser.phone);
+  const years = new Set();
+  const days = new Set();
+  userExpenses.forEach(e => {
+    const d = new Date(e.expense_date);
+    years.add(d.getFullYear());
+    days.add(String(d.getDate()).padStart(2, '0'));
+  });
+  
+  const yearSel = document.getElementById('hist-year');
+  [...years].sort((a,b) => b-a).forEach(y => {
+    if (!yearSel.querySelector(`option[value="${y}"]`)) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      yearSel.appendChild(opt);
+    }
+  });
+  
+  const daySel = document.getElementById('hist-day');
+  [...days].sort().forEach(d => {
+    if (!daySel.querySelector(`option[value="${d}"]`)) {
+      const opt = document.createElement('option');
+      opt.value = d;
+      opt.textContent = 'Day ' + d;
+      daySel.appendChild(opt);
+    }
+  });
+  
+  filterExpenses();
+}
+
+function filterExpenses() {
+  const userExpenses = expenses.filter(e => e.user_phone === currentUser.phone);
+  const year = document.getElementById('hist-year').value;
+  const month = document.getElementById('hist-month').value;
+  const day = document.getElementById('hist-day').value;
+  
+  const filtered = userExpenses.filter(e => {
+    const d = new Date(e.expense_date);
+    if (year && d.getFullYear() !== parseInt(year)) return false;
+    if (month && String(d.getMonth() + 1).padStart(2,'0') !== month) return false;
+    if (day && String(d.getDate()).padStart(2,'0') !== day) return false;
+    return true;
+  }).sort((a,b) => new Date(b.expense_date) - new Date(a.expense_date));
+  
+  const list = document.getElementById('history-list');
+  list.innerHTML = filtered.length ? '' : '<p class="text-white/40 text-sm text-center py-8">No expenses found</p>';
+  
+  filtered.forEach(exp => {
+    const item = document.createElement('div');
+    item.className = 'flex items-center justify-between p-4 rounded-lg border border-white/10 hover:bg-white/5 transition-colors';
+    item.innerHTML = `
+      <div>
+        <p class="text-white font-medium">${exp.reason}</p>
+        <p class="text-white/40 text-sm">${exp.category} • ${new Date(exp.expense_date).toLocaleDateString()}</p>
+      </div>
+      <p class="text-emerald-300 font-bold text-lg">₹${exp.amount.toFixed(2)}</p>
+    `;
+    list.appendChild(item);
+  });
+}
+
+// --- Register ---
+async function handleRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById('reg-name').value.trim();
+  let phone = document.getElementById('reg-phone').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  const confirm = document.getElementById('reg-confirm').value;
+  const captchaVal = document.getElementById('captcha-input').value.trim();
+
+  // Clean phone number - remove all non-digits
+  phone = phone.replace(/\D/g, '');
+  
+  if (!name || !phone || !pass) { showToast('Please fill all fields', 'error'); return; }
+  if (phone.length < 10) { showToast('Enter a valid phone number (10+ digits)', 'error'); return; }
+  if (pass.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+  if (pass !== confirm) { showToast('Passwords do not match', 'error'); return; }
+  if (captchaVal !== captchaCode) { showToast('Incorrect captcha code', 'error'); generateCaptcha(); return; }
+  if (users.find(u => u.phone === phone)) { showToast('Phone number already registered', 'error'); return; }
+  if (users.length >= 999) { showToast('Maximum user limit reached', 'error'); return; }
+
+  const btn = document.getElementById('btn-register');
+  btn.disabled = true; btn.textContent = 'Creating...';
+  const result = await window.dataSdk.create({ username: name, phone, password_hash: simpleHash(pass), created_at: new Date().toISOString() });
+  btn.disabled = false; btn.textContent = 'Create Account';
+
+  if (result.isOk) {
+    showToast('Account created! Please sign in.', 'success');
+    document.getElementById('form-register').reset();
+    showView('login');
+  } else {
+    showToast('Registration failed. Try again.', 'error');
+  }
+}
+
+// --- Login ---
+async function handleLogin(e) {
+  e.preventDefault();
+  let id = document.getElementById('login-id').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  if (!id || !pass) { showToast('Please fill all fields', 'error'); return; }
+  
+  // If it looks like a phone number, clean it
+  if (/^\d/.test(id)) {
+    id = id.replace(/\D/g, '');
+  }
+  
+  const user = users.find(u => (u.username === id || u.phone === id) && u.password_hash === simpleHash(pass));
+  if (!user) { showToast('Invalid username/phone or password', 'error'); return; }
+  currentUser = user;
+  document.getElementById('dash-username').textContent = user.username;
+  showView('dashboard');
+  showToast('Welcome back, ' + user.username + '!', 'success');
+}
+
+// --- Forgot Password ---
+function handleForgotPhone(e) {
+  e.preventDefault();
+  let forgotPhoneInput = document.getElementById('forgot-phone').value.trim();
+  
+  // Clean phone number
+  forgotPhoneInput = forgotPhoneInput.replace(/\D/g, '');
+  
+  if (!forgotPhoneInput || forgotPhoneInput.length < 10) { showToast('Enter a valid phone number', 'error'); return; }
+  const user = users.find(u => u.phone === forgotPhoneInput);
+  if (!user) { showToast('No account found with that number', 'error'); return; }
+  forgotPhoneNum = forgotPhoneInput;
+  forgotResetCode = String(Math.floor(100000 + Math.random() * 900000));
+  document.getElementById('forgot-phone-display').textContent = forgotPhoneNum;
+  document.getElementById('forgot-step1').classList.add('hidden');
+  document.getElementById('forgot-step2').classList.remove('hidden');
+  showToast('Demo code: ' + forgotResetCode, 'success');
+  lucide.createIcons();
+}
+
+async function handleForgotReset(e) {
+  e.preventDefault();
+  const code = document.getElementById('forgot-code').value.trim();
+  const newPass = document.getElementById('forgot-newpass').value;
+  if (code !== forgotResetCode) { showToast('Invalid reset code', 'error'); return; }
+  if (newPass.length < 6) { showToast('Password must be at least 6 characters', 'error'); return; }
+  const user = users.find(u => u.phone === forgotPhoneNum);
+  if (!user) { showToast('User not found', 'error'); return; }
+  const btn = document.getElementById('btn-forgot-reset');
+  btn.disabled = true; btn.textContent = 'Resetting...';
+  const updated = { ...user, password_hash: simpleHash(newPass) };
+  const result = await window.dataSdk.update(updated);
+  btn.disabled = false; btn.textContent = 'Reset Password';
+  if (result.isOk) {
+    showToast('Password reset! Please sign in.', 'success');
+    showView('login');
+  } else {
+    showToast('Reset failed. Try again.', 'error');
+  }
+}
+
+// --- Add Expense ---
+async function handleAddExpense(e) {
+  e.preventDefault();
+  if (!currentUser) { showToast('Not logged in', 'error'); return; }
+  const amount = parseFloat(document.getElementById('exp-amount').value);
+  const reason = document.getElementById('exp-reason').value.trim();
+  const category = document.getElementById('exp-category').value.trim();
+  const date = document.getElementById('exp-date').value;
+  
+  if (!amount || amount <= 0) { showToast('Enter valid amount', 'error'); return; }
+  if (!reason) { showToast('Enter reason', 'error'); return; }
+  if (!category) { showToast('Select category', 'error'); return; }
+  if (!date) { showToast('Select date', 'error'); return; }
+  
+  if (expenses.length >= 999) { showToast('Max 999 expenses', 'error'); return; }
+
+  const btn = document.getElementById('btn-add-exp');
+  btn.disabled = true; btn.textContent = 'Adding...';
+  
+  const result = await window.dataSdk.create({
+    user_phone: currentUser.phone,
+    amount,
+    reason,
+    category,
+    expense_date: date,
+    added_at: new Date().toISOString()
+  });
+  
+  btn.disabled = false; btn.textContent = 'Add Expense';
+  
+  if (result.isOk) {
+    showToast('Expense added!', 'success');
+    document.getElementById('form-add-expense').reset();
+    document.getElementById('exp-date').valueAsDate = new Date();
+    showDashTab('home');
+  } else {
+    showToast('Failed to add', 'error');
+  }
+}
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e1ee34aa7c51432',t:'MTc3NDQ1MTkwNC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
